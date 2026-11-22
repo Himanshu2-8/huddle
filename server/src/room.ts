@@ -1,5 +1,4 @@
 export type Room = {
-  id: string;
   name: string;
   adminId: string;
   members: Map<string, string>;

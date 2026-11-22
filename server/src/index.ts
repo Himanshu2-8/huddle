@@ -23,16 +23,25 @@ function destroyRoom(id: string) {
 }
 
 io.on("connection", (socket) => {
-  socket.on("room:create", ({ username, roomName }) => {
-    const roomId = nanoid(6);
+  socket.on("room:create", ({ username, roomName }, cb) => {
+    const members = new Map<string, string>();
+    members.set(socket.id, username);
+    if (Rooms.has(roomName)) {
+      return cb({error: "Room with this name already exists"})
+    }
     const room: Room = {
-      id: roomId,
       name: roomName,
       adminId: socket.id,
-      members: new Map([[socket.id, username]]),
+      members,
       pending: new Map(),
       expiresAt: Date.now() + ROOM_TTL_MS,
-      timer: setTimeout(() => destroyRoom(roomId), ROOM_TTL_MS),
+      timer: setTimeout(() => destroyRoom(roomName), ROOM_TTL_MS),
     };
+    Rooms.set(roomName, room);
+    socket.join(roomName);
+    cb({ok: "Room created successfully."})
   });
+  socket.on("room:join", ({ username, roomName }) => {
+    const
+  })
 });
