@@ -72,6 +72,35 @@ io.on("connection", (socket) => {
     });
     socket.to(roomName).emit("user:joined", { id: entrantId, name: user });
   });
+
+  socket.on("room:kick", ({roomName, username}, cb) => {
+    const room = Rooms.get(roomName);
+
+    if(!room) return cb({ ok: false, msg: "Room is not present" });
+
+    const members: Map<string, string> = room?.members;
+
+    for(const [id, name] of members) {
+      if(name === username) {
+        members.delete(id);
+        io.sockets.sockets.get(id)?.leave(roomName);
+        io.to(id).emit("room:kicked", { roomName });
+        socket.to(roomName).emit("user:kicked", { id, name });
+        return cb({ ok: true, msg: "User kicked" });
+      }
+    }
+  })
+
+  socket.on("disconnect", () => {
+    for(const room of Rooms.values()) {
+      room.pending.delete(socket.id);
+      if (room.members.delete(socket.id)) {
+        io.to(room.name).emit("user:left", { id: socket.id });
+      }
+      if (room.adminId === socket.id) destroyRoom(room.name);
+    }
+  })
+
 });
 
 server.listen(3001, () => console.log("Server on: 3001"));
