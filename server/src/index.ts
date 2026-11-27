@@ -73,3 +73,5 @@ io.on("connection", (socket) => {
     socket.to(roomName).emit("user:joined", { id: entrantId, name: user });
   });
 });
+
+server.listen(3001, () => console.log("Server on: 3001"));
