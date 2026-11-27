@@ -23,6 +23,10 @@ function destroyRoom(id: string) {
 
 io.on("connection", (socket) => {
   socket.on("room:create", ({ roomName, username }, cb) => {
+    if (Rooms.has(roomName)) {
+      return cb({ ok: false, msg: "Room already exists" });
+    }
+
     const members = new Map<string, string>();
     members.set(socket.id, username);
 
@@ -42,11 +46,11 @@ io.on("connection", (socket) => {
 
   socket.on("room:join-request", ({ roomName, username }, cb) => {
     const room = Rooms.get(roomName);
-    if (!room) cb({ error: "Room not found" });
+    if (!room) return cb({ error: "Room not found" });
 
-    room?.pending.set(socket.id, username);
+    room.pending.set(socket.id, username);
 
-    io.to(room?.adminId as string).emit("room:join-request", {
+    io.to(room.adminId).emit("room:join-request", {
       id: socket.id,
       name: username,
     });
@@ -56,6 +60,12 @@ io.on("connection", (socket) => {
   socket.on("room:approve", ({ roomName, entrantId }, cb) => {
     const room = Rooms.get(roomName);
     if (!room) return cb({ ok: false, msg: "Room is not present" });
+    if (room.adminId !== socket.id) {
+      return cb({
+        ok: false,
+        msg: "Only the room admin can approve join requests",
+      });
+    }
 
     const user = room.pending.get(entrantId);
     if (!user) return cb({ ok: false, msg: "entrant does not exist" });
@@ -73,15 +83,18 @@ io.on("connection", (socket) => {
     socket.to(roomName).emit("user:joined", { id: entrantId, name: user });
   });
 
-  socket.on("room:kick", ({roomName, username}, cb) => {
+  socket.on("room:kick", ({ roomName, username }, cb) => {
     const room = Rooms.get(roomName);
 
-    if(!room) return cb({ ok: false, msg: "Room is not present" });
+    if (!room) return cb({ ok: false, msg: "Room is not present" });
+    if (room.adminId !== socket.id) {
+      return cb({ ok: false, msg: "Only the room admin can kick members" });
+    }
 
-    const members: Map<string, string> = room?.members;
+    const members = room.members;
 
-    for(const [id, name] of members) {
-      if(name === username) {
+    for (const [id, name] of members) {
+      if (name === username) {
         members.delete(id);
         io.sockets.sockets.get(id)?.leave(roomName);
         io.to(id).emit("room:kicked", { roomName });
@@ -89,18 +102,19 @@ io.on("connection", (socket) => {
         return cb({ ok: true, msg: "User kicked" });
       }
     }
-  })
+
+    return cb({ ok: false, msg: "User not found" });
+  });
 
   socket.on("disconnect", () => {
-    for(const room of Rooms.values()) {
+    for (const room of Rooms.values()) {
       room.pending.delete(socket.id);
       if (room.members.delete(socket.id)) {
         io.to(room.name).emit("user:left", { id: socket.id });
       }
       if (room.adminId === socket.id) destroyRoom(room.name);
     }
-  })
-
+  });
 });
 
 server.listen(3001, () => console.log("Server on: 3001"));
