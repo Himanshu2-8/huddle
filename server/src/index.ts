@@ -80,7 +80,7 @@ io.on("connection", (socket) => {
       expiresAt: room.expiresAt,
       members: [...room.members].map(([id, name]) => ({ id, name })),
     });
-    socket.to(roomName).emit("user:joined", { id: entrantId, name: user });
+    io.to(roomName).emit("user:joined", { id: entrantId, name: user });
   });
 
   socket.on("room:kick", ({ roomName, username }, cb) => {
