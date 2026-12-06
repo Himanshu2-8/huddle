@@ -8,7 +8,9 @@ import type { Room, SignalData } from "./room.js";
 const app = express();
 app.use(cors());
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: "http://localhost:5173" } });
+const io = new Server(server, {
+  cors: { origin: process.env.CLIENT_ORIGIN || "*" },
+});
 
 function destroyRoom(id: string) {
   const room = Rooms.get(id);
@@ -121,4 +123,5 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(3001, () => console.log("Server on: 3001"));
+const port = Number(process.env.PORT) || 3001;
+server.listen(port, () => console.log(`Server on: ${port}`));
