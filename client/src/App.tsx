@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowUpRight, AudioLines, Circle, Mic } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, AudioLines, Circle, Mic, MicOff } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -47,7 +47,10 @@ function App() {
   const [room, setRoom] = useState<RoomSession | null>(null)
   const [requests, setRequests] = useState<JoinRequest[]>([])
   const [message, setMessage] = useState('')
-  const { startMic } = useWebRTC(room?.name ?? '', room?.members ?? [])
+  const { remoteStreams, micReady, isMuted, startMic, toggleMute } = useWebRTC(
+    room?.name ?? '',
+    room?.members ?? [],
+  )
 
   useEffect(() => {
     const handleConnect = () => {
@@ -333,15 +336,49 @@ function App() {
 
           <Button
             className="mt-5 h-11 w-full justify-between rounded-md border-foreground px-3.5 text-[11px] font-medium"
-            onClick={startMic}
+            onClick={() => {
+              if (micReady) {
+                toggleMute()
+                return
+              }
+              void startMic().catch(() => {
+                setMessage('Microphone access was denied.')
+              })
+            }}
             type="button"
+            variant={micReady && isMuted ? 'outline' : 'default'}
           >
             <span className="flex items-center gap-2.5">
-              <Mic aria-hidden="true" className="size-4" />
-              Enable microphone
+              {micReady && isMuted ? (
+                <MicOff aria-hidden="true" className="size-4" />
+              ) : (
+                <Mic aria-hidden="true" className="size-4" />
+              )}
+              {!micReady
+                ? 'Enable microphone'
+                : isMuted
+                  ? 'Unmute microphone'
+                  : 'Mute microphone'}
             </span>
             <ArrowUpRight aria-hidden="true" className="size-4" />
           </Button>
+
+          {message && (
+            <p className="mt-3 px-1 text-[10px] leading-relaxed text-muted-foreground" role="alert">
+              {message}
+            </p>
+          )}
+
+          {Object.entries(remoteStreams).map(([peerId, stream]) => (
+            <audio
+              key={peerId}
+              autoPlay
+              playsInline
+              ref={(el) => {
+                if (el && el.srcObject !== stream) el.srcObject = stream
+              }}
+            />
+          ))}
 
         </section>
 

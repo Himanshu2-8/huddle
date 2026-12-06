@@ -3,7 +3,7 @@ import http from "http";
 import cors from "cors";
 import { Server } from "socket.io";
 import { Rooms, ROOM_TTL_MS } from "./room.js";
-import type { Room } from "./room.js";
+import type { Room, SignalData } from "./room.js";
 
 const app = express();
 app.use(cors());
@@ -104,6 +104,10 @@ io.on("connection", (socket) => {
     }
 
     return cb({ ok: false, msg: "User not found" });
+  });
+
+  socket.on("signal", ({ to, data }: { to: string; data: SignalData }) => {
+    socket.to(to).emit("signal", { from: socket.id, data });
   });
 
   socket.on("disconnect", () => {

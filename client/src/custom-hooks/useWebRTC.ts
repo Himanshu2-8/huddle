@@ -13,6 +13,7 @@ export function useWebRTC(roomName: string, members: Member[]) {
   const pendingCandidates = useRef<Map<string, RTCIceCandidateInit[]>>(new Map())
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({})
   const [micReady, setMicReady] = useState(false)
+  const [isMuted, setIsMuted] = useState(false)
 
   const flushCandidates = useCallback(async (id: string) => {
     const pc = peers.current.get(id)
@@ -28,17 +29,41 @@ export function useWebRTC(roomName: string, members: Member[]) {
   const startMic = useCallback(async () => {
     if (localStreamRef.current) return
 
-    localStreamRef.current = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: true,
       video: false,
     })
+    localStreamRef.current = stream
     setMicReady(true)
+    setIsMuted(false)
+
+    for (const [id, pc] of peers.current) {
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream))
+      const offer = await pc.createOffer()
+      await pc.setLocalDescription(offer)
+      socket.emit('signal', {
+        to: id,
+        data: { type: 'offer', sdp: pc.localDescription },
+      })
+    }
   }, [])
+
+  const toggleMute = useCallback(() => {
+    const stream = localStreamRef.current
+    if (!stream) return
+
+    const nextMuted = !isMuted
+    stream.getAudioTracks().forEach((track) => {
+      track.enabled = !nextMuted
+    })
+    setIsMuted(nextMuted)
+  }, [isMuted])
 
   const stopMic = useCallback(() => {
     localStreamRef.current?.getTracks().forEach((track) => track.stop())
     localStreamRef.current = null
     setMicReady(false)
+    setIsMuted(false)
   }, [])
 
   const createPeerConnection = useCallback((id: string) => {
@@ -186,5 +211,5 @@ export function useWebRTC(roomName: string, members: Member[]) {
     })
   }, [roomName, members, micReady, callPeer])
 
-  return { remoteStreams, startMic }
+  return { remoteStreams, micReady, isMuted, startMic, toggleMute }
 }
